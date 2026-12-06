@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Real-Time Weather Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen transition-colors duration-700" id="app-body">
+  <div class="max-w-6xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <!-- Header & Search Bar -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+            </svg>
+          </span>
+          <h1 class="text-2xl font-extrabold tracking-tight text-white">Atmosphere<span class="text-sky-400">.io</span></h1>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Real-Time Open-Meteo REST API Telemetry</p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+        <form id="search-form" class="relative flex-1 sm:w-80">
+          <input
+            type="text"
+            id="city-input"
+            placeholder="Search city (e.g. Kolkata, Tokyo, London)..."
+            autocomplete="off"
+            class="w-full pl-10 pr-20 py-2.5 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400/60 focus:border-sky-400 transition"
+          />
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+          </svg>
+          <button
+            type="submit"
+            id="search-btn"
+            class="absolute right-1.5 top-1.5 px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition cursor-pointer"
+          >
+            Search
+          </button>
+        </form>
+
+        <!-- Unit Toggle -->
+        <div class="inline-flex rounded-xl bg-white/10 p-1 border border-white/15 self-start sm:self-auto">
+          <button id="unit-c" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition cursor-pointer">°C</button>
+          <button id="unit-f" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer">°F</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Quick City Pills -->
+    <div class="flex flex-wrap items-center gap-2 mb-6">
+      <span class="text-xs text-slate-400 mr-1">Quick locations:</span>
+      <button data-city="Kolkata" class="quick-city px-3 py-1 rounded-full text-xs bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 transition cursor-pointer">Kolkata</button>
+      <button data-city="London" class="quick-city px-3 py-1 rounded-full text-xs bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 transition cursor-pointer">London</button>
+      <button data-city="Tokyo" class="quick-city px-3 py-1 rounded-full text-xs bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 transition cursor-pointer">Tokyo</button>
+      <button data-city="New York" class="quick-city px-3 py-1 rounded-full text-xs bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 transition cursor-pointer">New York</button>
+      <button data-city="Reykjavik" class="quick-city px-3 py-1 rounded-full text-xs bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 transition cursor-pointer">Reykjavik</button>
+    </div>
+
+    <!-- Error Alert Banner -->
+    <div id="error-banner" class="hidden mb-6 p-4 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-200 flex items-start gap-3">
+      <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+      </svg>
+      <div class="flex-1 text-sm">
+        <p class="font-semibold text-rose-300" id="error-title">Request Error</p>
+        <p class="text-rose-200/80 text-xs mt-0.5" id="error-message">Unable to fetch weather telemetry.</p>
+      </div>
+      <button id="dismiss-error" class="text-rose-300 hover:text-white text-xs font-semibold cursor-pointer">Dismiss</button>
+    </div>
+
+    <!-- Loading Skeleton -->
+    <div id="loading-skeleton" class="hidden space-y-6 animate-pulse">
+      <div class="h-56 rounded-3xl bg-white/10 border border-white/10"></div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="h-28 rounded-2xl bg-white/10"></div>
+        <div class="h-28 rounded-2xl bg-white/10"></div>
+        <div class="h-28 rounded-2xl bg-white/10"></div>
+        <div class="h-28 rounded-2xl bg-white/10"></div>
+      </div>
+    </div>
+
+    <!-- Main Dashboard Content -->
+    <main id="dashboard-content" class="space-y-6">
+      <!-- Current Weather Hero Card -->
+      <section class="glass-card rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-medium text-sky-300 mb-3">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+              <span id="location-coords">22.57°N, 88.36°E</span>
+            </div>
+            <h2 id="city-name" class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">Kolkata, India</h2>
+            <p id="local-time" class="text-sm text-slate-300 mt-1">Updated just now</p>
+
+            <div class="mt-6 flex items-center gap-5">
+              <div id="weather-icon-container" class="w-16 h-16 rounded-2xl bg-white/10 flex items-center justify-center text-4xl">
+                ☀️
+              </div>
+              <div>
+                <div class="flex items-start">
+                  <span id="current-temp" class="text-6xl sm:text-7xl font-extrabold text-white tracking-tighter">--</span>
+                  <span id="temp-unit-label" class="text-2xl font-bold text-sky-400 mt-2 ml-1">°C</span>
+                </div>
+                <p id="weather-condition" class="text-base font-medium text-slate-200 mt-1">Clear Sky</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Telemetry Metrics Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-2 gap-4 lg:w-96">
+            <div class="metric-tile p-4 rounded-2xl bg-white/5 border border-white/10">
+              <p class="text-xs text-slate-400 uppercase tracking-wider">Feels Like</p>
+              <p id="apparent-temp" class="text-2xl font-bold text-white mt-1">--°</p>
+            </div>
+            <div class="metric-tile p-4 rounded-2xl bg-white/5 border border-white/10">
+              <p class="text-xs text-slate-400 uppercase tracking-wider">Humidity</p>
+              <p id="humidity-val" class="text-2xl font-bold text-white mt-1">--%</p>
+            </div>
+            <div class="metric-tile p-4 rounded-2xl bg-white/5 border border-white/10">
+              <p class="text-xs text-slate-400 uppercase tracking-wider">Wind Speed</p>
+              <div class="flex items-center gap-2 mt-1">
+                <p id="wind-speed" class="text-2xl font-bold text-white">-- km/h</p>
+                <span id="wind-compass" class="inline-block text-sky-400 text-sm transition-transform duration-500" title="Wind Direction">↑</span>
+              </div>
+            </div>
+            <div class="metric-tile p-4 rounded-2xl bg-white/5 border border-white/10">
+              <p class="text-xs text-slate-400 uppercase tracking-wider">Surface Pressure</p>
+              <p id="pressure-val" class="text-2xl font-bold text-white mt-1">-- hPa</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5-Day Forecast Section -->
+      <section class="glass-card rounded-3xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-white">5-Day Forecast</h3>
+          <span class="text-xs text-slate-400">Daily Min / Max Telemetry</span>
+        </div>
+        <div id="forecast-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </section>
+
+      <!-- Developer JSON Payload Inspector -->
+      <section class="glass-card rounded-3xl p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-white">REST API Raw JSON Response Inspector</h3>
+            <p class="text-xs text-slate-400">Inspect live nested JSON returned from Open-Meteo endpoints</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="copy-json-btn" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-slate-200 transition cursor-pointer">
+              Copy JSON
+            </button>
+            <button id="toggle-json-btn" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-xs font-semibold text-sky-300 transition cursor-pointer">
+              Show Payload
+            </button>
+          </div>
+        </div>
+        <pre id="json-viewer" class="hidden mt-4 p-4 rounded-2xl bg-slate-950/90 border border-white/10 text-xs text-emerald-300 overflow-x-auto max-h-80 font-mono"></pre>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
